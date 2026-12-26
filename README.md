@@ -2,8 +2,9 @@
 
 Website and store for Islam Nursery Farm, Pattoki. English at `/`, Urdu at `/ur`.
 
-Next.js 16, React 19, Tailwind CSS 4, TypeScript. There is no database yet: the basket lives in the
-visitor's browser, and an order is sent to the farm as a WhatsApp message.
+Next.js 16, React 19, Tailwind CSS 4, TypeScript, MongoDB. The basket lives in the visitor's browser. An order is
+checked on the server, saved with a number, and shown at `/admin`. If the database is missing or down, the buyer is
+asked to send the same order on WhatsApp instead, so no sale is lost.
 
 ## Run it
 
@@ -11,6 +12,14 @@ visitor's browser, and an order is sent to the farm as a WhatsApp message.
 npm install
 npm run dev      # http://localhost:3000
 ```
+
+### Orders page
+
+1. Copy `.env.example` to `.env.local`.
+2. Set `MONGODB_URI` and `ADMIN_PASSWORD`. Never commit `.env.local`; git already ignores it.
+3. Restart, then open `/admin`. New orders appear by themselves every 30 seconds.
+
+On the host, add the same two settings as environment variables.
 
 `npm run build && npm start` runs the production version. `npm run lint` checks the code.
 
@@ -22,6 +31,7 @@ npm run dev      # http://localhost:3000
 | Plants, prices, heights, varieties | `src/data/catalogue.ts` |
 | Planting months, reviews, orchard spacing | `src/data/farm.ts` |
 | Any text, English or Urdu | `src/i18n/en.ts`, `src/i18n/ur.ts` |
+| Saving orders, sign-in, the orders page | `src/server`, `src/app/admin` |
 | How height decides delivery | `src/lib/delivery.ts` |
 | The WhatsApp order message | `src/lib/order.ts` |
 | Colours, type and shapes | `src/app/globals.css` |

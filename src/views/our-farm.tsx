@@ -127,7 +127,7 @@ export function OurFarmView({ lang }: { lang: Lang }) {
             <a
               href={`tel:+${site.phoneIntl}`}
               dir="ltr"
-              className="font-[family-name:var(--font-figtree)] text-[clamp(36px,5.2vw,74px)] leading-none font-[650] tracking-[-0.045em] whitespace-nowrap"
+              className="font-[family-name:var(--font-figtree)] text-[clamp(28px,9vw,36px)] md:text-[clamp(36px,5.2vw,74px)] leading-none font-[650] tracking-[-0.045em] whitespace-nowrap"
             >
               {site.phoneDisplay}
             </a>

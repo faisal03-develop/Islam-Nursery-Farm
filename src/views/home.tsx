@@ -17,7 +17,7 @@ import { PlantingCalendar } from "@/components/planting-calendar";
 import { ProductCard } from "@/components/product-card";
 import { Reviews } from "@/components/reviews";
 import { Hill } from "@/components/shapes";
-import { site } from "@/config/site";
+import { showSamplePrices, site } from "@/config/site";
 import { getProduct } from "@/data/catalogue";
 import { board } from "@/data/farm";
 import { fill, getDict, href, type Lang } from "@/i18n";
@@ -157,7 +157,7 @@ export function HomeView({ lang }: { lang: Lang }) {
               </li>
             ))}
           </ul>
-          <p className="pt-5 text-[15px] text-mute">{dict.shop.samples}</p>
+          <p className="pt-5 text-[15px] text-mute">{showSamplePrices ? dict.shop.samples : dict.shop.askNote}</p>
         </div>
       </section>
 
