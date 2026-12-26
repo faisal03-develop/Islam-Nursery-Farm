@@ -1,0 +1,294 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #17301f;
+  --color-deep: #153d27;
+  --color-leaf: #1f5a35;
+  --color-mute: #4f6355;
+  --color-mango: #ffb02e;
+  --color-sprout: #cdeb6b;
+
+  /* Fruit tints, for section backgrounds */
+  --color-lime: #e6f2c2;
+  --color-butter: #fff0b8;
+  --color-peach: #ffe3cc;
+  --color-pink: #f9dce6;
+  --color-lilac: #e9ddf0;
+  --color-mint: #d5eedd;
+  --color-pale: #f4f8e8;
+
+  --font-sans: var(--font-figtree), "Segoe UI", sans-serif;
+  --font-urdu: var(--font-nastaliq), serif;
+
+  --shadow-pill: 0 6px 28px rgb(21 61 39 / 0.1);
+}
+
+:root {
+  --header-h: 76px;
+  --side: clamp(18px, 5vw, 80px);
+}
+@media (width >= 48rem) {
+  :root {
+    --header-h: 128px;
+  }
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 96px;
+  }
+  body {
+    @apply bg-white font-sans text-[17px] leading-normal text-ink md:text-lg;
+    overflow-x: clip;
+  }
+  a,
+  button,
+  input,
+  select {
+    outline-offset: 3px;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+  }
+  .on-dark :focus-visible {
+    outline-color: var(--color-sprout);
+  }
+  button {
+    cursor: pointer;
+  }
+
+  /* Nastaliq hangs far below the line, so Urdu needs taller lines and no tight tracking. */
+  html[lang="ur"] body {
+    font-family: var(--font-nastaliq), var(--font-figtree), serif;
+    line-height: 2.1;
+  }
+  /* Tailwind's text-* sizes bring their own line height; loosen those too */
+  html[lang="ur"] {
+    --text-sm--line-height: 1.9;
+    --text-base--line-height: 2;
+    --text-lg--line-height: 2.1;
+    --text-xl--line-height: 2.1;
+    --text-2xl--line-height: 1.9;
+    --text-3xl--line-height: 1.9;
+  }
+}
+
+@layer components {
+  .wrap {
+    width: 100%;
+    max-width: calc(1280px + 2 * var(--side));
+    margin-inline: auto;
+    padding-inline: var(--side);
+  }
+  .section {
+    padding-block: clamp(56px, 7.5vw, 112px);
+  }
+
+  .display,
+  .title,
+  .subtitle {
+    font-weight: 650;
+    text-wrap: balance;
+  }
+  .display {
+    font-size: clamp(48px, 6.4vw, 96px);
+    line-height: 0.96;
+    letter-spacing: -0.045em;
+  }
+  .title {
+    font-size: clamp(32px, 4.6vw, 66px);
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+  }
+  .subtitle {
+    font-size: clamp(22px, 1.7vw, 24px);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+  html[lang="ur"] .display {
+    font-size: clamp(34px, 4.7vw, 70px);
+    font-weight: 700;
+    line-height: 1.95;
+    letter-spacing: 0;
+  }
+  html[lang="ur"] .title {
+    font-size: clamp(25px, 3.1vw, 44px);
+    font-weight: 700;
+    line-height: 2;
+    letter-spacing: 0;
+  }
+  html[lang="ur"] .subtitle {
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 2;
+    letter-spacing: 0;
+  }
+
+  /* A word of Urdu inside the English site */
+  .urdu {
+    font-family: var(--font-urdu);
+    letter-spacing: 0;
+  }
+  /* Latin letters and figures keep Figtree on the Urdu site */
+  .latin {
+    font-family: var(--font-figtree), sans-serif;
+    line-height: 1.2;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 58px;
+    padding-inline: 30px;
+    border-radius: 999px;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.1;
+    text-align: center;
+    transition:
+      background-color 0.2s,
+      scale 0.2s;
+  }
+  .btn:active {
+    scale: 0.97;
+  }
+  .btn-sm {
+    min-height: 50px;
+    padding-inline: 24px;
+    font-size: 17px;
+  }
+  .btn-leaf {
+    @apply bg-leaf text-white hover:bg-deep;
+  }
+  .btn-white {
+    @apply bg-white text-ink hover:bg-pale;
+  }
+  .btn-lime {
+    @apply bg-lime text-ink hover:bg-sprout;
+  }
+  .btn-mango {
+    @apply bg-mango text-ink hover:bg-[#ffc25c];
+  }
+  html[lang="ur"] .btn {
+    padding-bottom: 8px;
+    line-height: 1.9;
+  }
+  html[lang="ur"] .btn:not(.latin) svg {
+    translate: 0 4px;
+  }
+
+  /* Round choice buttons: fruit, variety, view, review */
+  .chip {
+    @apply inline-flex items-center justify-center gap-3 rounded-full px-5 text-[17px] font-semibold;
+    flex: none;
+    min-height: 48px;
+    transition: background-color 0.2s;
+  }
+  .chip[aria-pressed="true"] {
+    @apply bg-leaf text-white;
+  }
+  .chip[aria-pressed="false"] {
+    @apply bg-(--chip,var(--color-white)) text-ink hover:bg-lime;
+  }
+
+  /* The farm gate's arch. --arch is the height of the curve as a share of the box. */
+  .arch {
+    border-radius: 50% 50% 9% 9% / var(--arch, 40%) var(--arch, 40%) calc(var(--arch, 40%) * 0.18)
+      calc(var(--arch, 40%) * 0.18);
+  }
+
+  .lift img {
+    transition: transform 0.5s ease;
+  }
+  .lift:hover img {
+    transform: scale(1.05);
+  }
+
+  /* Lets a page's first section run up behind the floating header */
+  .tucked {
+    margin-top: calc(var(--header-h) * -1);
+    padding-top: var(--header-h);
+  }
+
+  .field {
+    @apply w-full rounded-full border-[1.5px] border-[#8fa57f] bg-white px-6 text-lg font-normal text-ink placeholder:text-mute;
+    min-height: 60px;
+  }
+  .field[aria-invalid="true"] {
+    @apply border-[#b3261e];
+  }
+
+  .range {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 44px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .range::-webkit-slider-runnable-track {
+    height: 12px;
+    border-radius: 9px;
+    background: var(--track, #cfe0b4);
+  }
+  .range::-webkit-slider-thumb {
+    appearance: none;
+    width: 40px;
+    height: 40px;
+    margin-top: -14px;
+    border: 4px solid #fff;
+    border-radius: 50%;
+    background: var(--color-mango);
+    box-shadow: 0 2px 10px rgb(21 61 39 / 0.3);
+  }
+  .range::-moz-range-track {
+    height: 12px;
+    border-radius: 9px;
+    background: var(--track, #cfe0b4);
+  }
+  .range::-moz-range-thumb {
+    width: 32px;
+    height: 32px;
+    border: 4px solid #fff;
+    border-radius: 50%;
+    background: var(--color-mango);
+  }
+
+  .scroller {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+/* Header: the strip scrolls away, the pill stays. */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--header-h);
+  pointer-events: none;
+}
+.site-header > * {
+  pointer-events: auto;
+}
+@media (width >= 48rem) {
+  .site-header {
+    top: -40px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
