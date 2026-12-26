@@ -2,15 +2,17 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import mulberry from "@/assets/fruit/mulberry.jpg";
 import peach from "@/assets/fruit/peach.jpg";
-import { cities, type CityId } from "@/config/site";
+import { cities, showSamplePrices, type CityId } from "@/config/site";
 import { fill, href, type Dict, type Lang } from "@/i18n";
-import { emptyBasket, setQuantity, useBasket, type FullLine } from "@/lib/basket";
+import { emptyBasket, setQuantity, useBasket } from "@/lib/basket";
 import { feet, plantCount, priceLabel, rupees, visiblePrice } from "@/lib/format";
-import { lineName, orderMessage, parseMobile, summarise } from "@/lib/order";
+import type { FullLine } from "@/lib/lines";
+import { lineName, orderMessage, parseMobile, paymentsFor, summarise } from "@/lib/order";
 import { whatsapp } from "@/lib/whatsapp";
+import { placeOrder, type OrderResult } from "@/server/place-order";
 import { Arrow, WhatsApp } from "./icons";
 import { PlantDot } from "./plant-art";
 import { Stepper } from "./stepper";
@@ -18,10 +20,19 @@ import { Stepper } from "./stepper";
 type Fields = { name: string; phone: string; address: string };
 type Errors = Partial<Record<keyof Fields, string>>;
 /**
- * sent: the message is waiting in WhatsApp. done: the buyer says they pressed send.
- * Next.js keeps this page alive after the buyer leaves it, so both steps end once the basket changes.
+ * saved: the farm has the order. sent: saving failed, so WhatsApp carries it. done: the buyer says they pressed send.
+ * Next.js keeps this page alive after the buyer leaves it, so these steps end once the basket changes.
  */
-type Step = { at: "form" } | { at: "sent"; url: string; basket: FullLine[] } | { at: "done" };
+type Step =
+  | { at: "form" }
+  | { at: "saved"; number: number; url: string }
+  | { at: "sent"; url: string; basket: FullLine[] }
+  | { at: "done" };
+
+/** Marks one order across retries, so a lost reply never makes two. Works without https, unlike randomUUID. */
+const newOrderId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+const PATIENCE = 12_000;
 
 const heading = "text-[26px] leading-tight font-[650] tracking-[-0.03em] md:text-3xl rtl:text-2xl rtl:leading-[2] rtl:tracking-normal";
 
@@ -34,12 +45,27 @@ export function CheckoutForm({ lang, dict }: { lang: Lang; dict: Dict }) {
   const [cityId, setCity] = useState<CityId>("lahore");
   const [pay, setPay] = useState(0);
   const [step, setStep] = useState<Step>({ at: "form" });
+  const [placing, setPlacing] = useState(false);
+  const [problem, setProblem] = useState("");
+  const orderId = useRef("");
 
   const go = (next: Step) => {
     setStep(next);
     window.scrollTo({ top: 0 });
   };
 
+  if (step.at === "saved" && count === 0) {
+    return (
+      <Panel title={fill(t.savedTitle, { n: step.number })} text={t.savedText}>
+        <Link href={href(lang, "/shop")} className="btn btn-leaf">
+          {t.keep}
+        </Link>
+        <a href={step.url} target="_blank" rel="noopener" className="btn btn-white">
+          <WhatsApp /> {t.savedMessage}
+        </a>
+      </Panel>
+    );
+  }
   if (step.at === "done" && count === 0) {
     return (
       <Panel title={t.doneTitle} text={t.doneText}>
@@ -53,12 +79,13 @@ export function CheckoutForm({ lang, dict }: { lang: Lang; dict: Dict }) {
     return (
       <Panel title={t.sentTitle} text={t.sentText}>
         <a href={step.url} target="_blank" rel="noopener" className="btn btn-leaf">
-          <WhatsApp /> {t.openAgain}
+          <WhatsApp /> {t.openWhatsApp}
         </a>
         <button
           type="button"
           className="btn btn-mango"
           onClick={() => {
+            orderId.current = "";
             emptyBasket();
             go({ at: "done" });
           }}
@@ -74,10 +101,11 @@ export function CheckoutForm({ lang, dict }: { lang: Lang; dict: Dict }) {
 
   const s = summarise(lines, cityId);
   const travels = s.coming.length + s.truck.length > 0;
-  const payments = travels ? t.payments : [t.payAtFarm, ...t.payments.slice(1)];
+  const payments = paymentsFor(t, travels);
 
-  function submit(e: FormEvent<HTMLFormElement>) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (placing) return;
     const phone = parseMobile(fields.phone);
     const next: Errors = {};
     if (!fields.name.trim()) next.name = t.errorName;
@@ -91,9 +119,36 @@ export function CheckoutForm({ lang, dict }: { lang: Lang; dict: Dict }) {
       return;
     }
     const customer = { name: fields.name.trim(), phone, address: fields.address.trim(), payment: payments[pay][0] };
-    const url = whatsapp(orderMessage(lines, cityId, customer, dict, lang));
-    window.open(url, "_blank");
-    go({ at: "sent", url, basket: lines });
+    const message = (number?: number) => whatsapp(orderMessage(lines, cityId, customer, dict, lang, number));
+
+    setProblem("");
+    setPlacing(true);
+    orderId.current ||= newOrderId();
+    const offline: OrderResult = { saved: false, reason: "offline" };
+    const result = await Promise.race([
+      placeOrder({
+        id: orderId.current,
+        lang,
+        lines: lines.map(({ slug, ft, variety, qty }) => ({ slug, ft, variety, qty })),
+        city: cityId,
+        name: customer.name,
+        phone,
+        address: customer.address,
+        payment: pay,
+      }).catch(() => offline),
+      new Promise<OrderResult>((resolve) => setTimeout(resolve, PATIENCE, offline)),
+    ]);
+    setPlacing(false);
+
+    if (result.saved) {
+      orderId.current = "";
+      emptyBasket();
+      go({ at: "saved", number: result.number, url: message(result.number) });
+    } else if (result.reason === "invalid") {
+      setProblem(t.errorInvalid);
+    } else {
+      go({ at: "sent", url: message(), basket: lines });
+    }
   }
 
   const field = (key: keyof Fields, label: string, placeholder: string, props: { type?: string; autoComplete: string; dir?: string }) => (
@@ -106,6 +161,7 @@ export function CheckoutForm({ lang, dict }: { lang: Lang; dict: Dict }) {
         name={key}
         value={fields[key]}
         placeholder={placeholder}
+        maxLength={key === "address" ? 200 : 60}
         aria-invalid={Boolean(errors[key])}
         aria-describedby={errors[key] ? `${key}-error` : undefined}
         onChange={(e) => {
@@ -137,6 +193,15 @@ export function CheckoutForm({ lang, dict }: { lang: Lang; dict: Dict }) {
   return (
     <section className="wrap flex min-h-[60vh] flex-col gap-7 pt-4 pb-14 md:gap-9 md:pt-8 md:pb-24">
       <h1 className="display max-md:text-[44px]! rtl:max-md:text-[34px]!">{t.title}</h1>
+
+      <noscript>
+        <p className="text-xl">
+          {t.noScript}{" "}
+          <a href={whatsapp()} className="font-semibold text-leaf underline underline-offset-4">
+            {c.askWhatsApp}
+          </a>
+        </p>
+      </noscript>
 
       {ready && count === 0 && (
         <div className="flex flex-col items-start gap-5">
@@ -248,11 +313,14 @@ export function CheckoutForm({ lang, dict }: { lang: Lang; dict: Dict }) {
                 </span>
               ))}
             </p>
-            <button type="submit" className="btn btn-leaf min-h-16! w-full">
-              <WhatsApp /> {t.place}
+            <button type="submit" disabled={placing} className="btn btn-leaf min-h-16! w-full disabled:opacity-70">
+              {placing ? t.placing : t.place}
             </button>
+            <p role="alert" className="text-[17px] text-[#8c1d18] empty:hidden">
+              {problem}
+            </p>
             <p className="text-[17px] text-[#2c4a36]">{t.promise}</p>
-            <p className="text-[15px] text-[#3f5a41]">{t.samples}</p>
+            <p className="text-[15px] text-[#3f5a41]">{showSamplePrices ? t.samples : t.confirmNote}</p>
           </aside>
 
           <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 bg-white px-4 pt-2.5 pb-[max(12px,env(safe-area-inset-bottom))] shadow-[0_-6px_22px_rgb(21_61_39/0.1)] md:hidden">
@@ -260,8 +328,8 @@ export function CheckoutForm({ lang, dict }: { lang: Lang; dict: Dict }) {
               <span className="text-sm text-mute">{t.toPay}</span>
               <strong className="block text-2xl font-[650] tracking-[-0.03em] rtl:text-xl rtl:tracking-normal">{total ?? t.toAgree}</strong>
             </p>
-            <button type="submit" className="btn btn-leaf">
-              {t.placeShort}
+            <button type="submit" disabled={placing} className="btn btn-leaf disabled:opacity-70">
+              {placing ? t.placing : t.place}
             </button>
           </div>
         </form>
@@ -289,9 +357,9 @@ function BasketLine({ line, lang, dict, stepper }: { line: FullLine; lang: Lang;
             : fill(dict.checkout.each, { ft: feet(c, line.ft), price: priceLabel(c, line.size) })}
         </p>
       </div>
-      <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between max-sm:ps-[84px]">
+      <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between max-sm:ps-[84px] max-[360px]:ps-0 max-[300px]:flex-wrap">
         <Stepper value={line.qty} min={0} onChange={(n) => setQuantity(line.key, n)} name={name} t={c} className={stepper} />
-        <strong className="min-w-[88px] text-end text-lg font-[650] md:text-xl">
+        <strong className="text-end sm:min-w-[88px] text-lg font-[650] md:text-xl">
           {price === null ? "" : rupees(c, price * line.qty)}
         </strong>
       </div>
@@ -303,7 +371,7 @@ function Panel({ title, text, children }: { title: string; text: string; childre
   return (
     <section className="px-3.5 pt-5 pb-14 md:px-[clamp(14px,3vw,44px)]">
       <div className="flex flex-col items-center gap-6 rounded-[clamp(36px,5vw,72px)] bg-lime px-6 py-[clamp(40px,6vw,96px)] text-center">
-        <Image src={peach} alt="" sizes="190px" className="arch h-auto w-[150px] md:w-[190px]" />
+        <Image src={peach} alt="" sizes="190px" loading="eager" className="arch h-auto w-[150px] md:w-[190px]" />
         <h1 ref={focusOnArrival} tabIndex={-1} className="display max-w-[10em] outline-none!">
           {title}
         </h1>

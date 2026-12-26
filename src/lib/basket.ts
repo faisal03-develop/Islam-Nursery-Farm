@@ -1,36 +1,18 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { getProduct, type Product, type Size } from "@/data/catalogue";
-
-export type Line = { slug: string; ft: number; variety?: number; qty: number };
-export type FullLine = Line & { key: string; product: Product; size: Size };
+import { cleanLines, fullLines, keyOf, MAX_QTY, type Line } from "./lines";
 
 const KEY = "islam-nursery-basket";
-const MAX = 999;
 const EMPTY: Line[] = [];
 
 let lines: Line[] | null = null;
 const listeners = new Set<() => void>();
 
-const keyOf = (l: Pick<Line, "slug" | "ft" | "variety">) => `${l.slug}|${l.ft}|${l.variety ?? ""}`;
-
-/** Old or edited storage must never break the page: keep only lines the catalogue still knows. */
-function clean(raw: unknown): Line[] {
-  if (!Array.isArray(raw)) return EMPTY;
-  return raw.flatMap((l): Line[] => {
-    const product = getProduct(l?.slug);
-    const qty = Math.min(MAX, Math.floor(Number(l?.qty)));
-    if (!product?.sizes.some((s) => s.ft === l.ft) || !(qty > 0)) return [];
-    const variety = product.varieties?.[l.variety] ? (l.variety as number) : undefined;
-    return [{ slug: product.slug, ft: l.ft, variety, qty }];
-  });
-}
-
 function read(): Line[] {
   if (lines === null) {
     try {
-      lines = clean(JSON.parse(localStorage.getItem(KEY) ?? "[]"));
+      lines = cleanLines(JSON.parse(localStorage.getItem(KEY) ?? "[]"));
     } catch {
       lines = EMPTY;
     }
@@ -67,13 +49,13 @@ export function addToBasket(item: Omit<Line, "qty">, qty = 1) {
   const now = read();
   write(
     now.some((l) => keyOf(l) === key)
-      ? now.map((l) => (keyOf(l) === key ? { ...l, qty: Math.min(MAX, l.qty + qty) } : l))
+      ? now.map((l) => (keyOf(l) === key ? { ...l, qty: Math.min(MAX_QTY, l.qty + qty) } : l))
       : [...now, { ...item, qty }],
   );
 }
 
 export function setQuantity(key: string, qty: number) {
-  write(read().flatMap((l) => (keyOf(l) !== key ? [l] : qty > 0 ? [{ ...l, qty: Math.min(MAX, qty) }] : [])));
+  write(read().flatMap((l) => (keyOf(l) !== key ? [l] : qty > 0 ? [{ ...l, qty: Math.min(MAX_QTY, qty) }] : [])));
 }
 
 export const emptyBasket = () => write(EMPTY);
@@ -85,10 +67,7 @@ export function useBasket() {
   const now = useSyncExternalStore(subscribe, read, () => EMPTY);
   const ready = useSyncExternalStore(never, () => true, () => false);
   return useMemo(() => {
-    const full = now.map((l): FullLine => {
-      const product = getProduct(l.slug)!;
-      return { ...l, key: keyOf(l), product, size: product.sizes.find((s) => s.ft === l.ft)! };
-    });
+    const full = fullLines(now);
     return { lines: full, count: full.reduce((n, l) => n + l.qty, 0), ready };
   }, [now, ready]);
 }

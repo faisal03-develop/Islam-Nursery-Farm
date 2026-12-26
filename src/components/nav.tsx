@@ -44,7 +44,11 @@ export function LangAnchor({ to, lang, text, label }: LangLinkProps & { to: stri
     <a
       href={to}
       hrefLang={other}
-      aria-label={label}
+      aria-label={`${text}, ${label}`}
+      onClick={(e) => {
+        // Carry the shop's fruit filter across.
+        e.currentTarget.search = window.location.search;
+      }}
       className="inline-flex min-h-[46px] min-w-12 items-center justify-center rounded-full px-2 hover:bg-pale"
     >
       <span lang={other} className={other === "ur" ? "urdu pb-1 text-base leading-normal md:text-[17px]" : "latin text-base font-semibold"}>

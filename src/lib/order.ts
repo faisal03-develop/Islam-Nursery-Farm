@@ -1,13 +1,13 @@
 import { cities, feesConfirmed, showSamplePrices, type CityId } from "@/config/site";
 import { fill, type Dict, type Lang } from "@/i18n";
-import type { FullLine } from "./basket";
+import type { FullLine } from "./lines";
 import { deliveryFor } from "./delivery";
-import { feet, rupees, visiblePrice } from "./format";
+import { feet, latinDigits, rupees, visiblePrice } from "./format";
 
-/** Accepts 0300 1234567, 0300-1234567, +92 300 1234567 and 923001234567. */
+/** Accepts 0300 1234567, 0300-1234567, 300 1234567, +92 300 1234567 and 0092..., in English or Urdu digits. */
 export function parseMobile(input: string): string | null {
-  const digits = input.replace(/[\s()-]/g, "");
-  const match = /^(?:\+?92|0)(3\d{9})$/.exec(digits);
+  const digits = latinDigits(input).replace(/[\s().+-]/g, "");
+  const match = /^(?:0092|92|0)?(3\d{9})$/.exec(digits);
   return match ? `0${match[1]}` : null;
 }
 
@@ -32,6 +32,11 @@ export function summarise(lines: FullLine[], cityId: CityId) {
   return { coming, truck, pickup, plants, fee, city, total: plants === null ? null : plants + (fee ?? 0) };
 }
 
+/** Plants that only wait at the farm are paid for there. */
+export function paymentsFor(t: Dict["checkout"], travels: boolean) {
+  return travels ? t.payments : [t.payAtFarm, ...t.payments.slice(1)];
+}
+
 export type Customer = { name: string; phone: string; address: string; payment: string };
 
 export function lineName(line: FullLine, lang: Lang) {
@@ -39,7 +44,7 @@ export function lineName(line: FullLine, lang: Lang) {
   return [line.product.name[lang], variety].filter(Boolean).join(lang === "ur" ? "، " : ", ");
 }
 
-export function orderMessage(lines: FullLine[], cityId: CityId, customer: Customer, dict: Dict, lang: Lang) {
+export function orderMessage(lines: FullLine[], cityId: CityId, customer: Customer, dict: Dict, lang: Lang, number?: number) {
   const t = dict.checkout.message;
   const c = dict.common;
   const s = summarise(lines, cityId);
@@ -60,13 +65,14 @@ export function orderMessage(lines: FullLine[], cityId: CityId, customer: Custom
   const needsAddress = s.coming.length + s.truck.length > 0;
   return [
     t.open,
+    ...(number ? [fill(t.number, { n: number })] : []),
     "",
     ...block(t.coming, s.coming),
     ...block(t.truck, s.truck),
     ...block(t.pickup, s.pickup),
     ...(s.plants === null ? [] : [fill(t.plants, { total: rupees(c, s.plants) })]),
     ...(s.coming.length > 0
-      ? [fill(t.delivery, { city: s.city[lang], fee: s.fee === null ? "?" : rupees(c, s.fee) })]
+      ? [fill(t.delivery, { city: s.city[lang], fee: s.fee === null ? dict.checkout.toAgree : rupees(c, s.fee) })]
       : []),
     ...(s.total === null || s.fee === null ? [] : [fill(t.total, { total: rupees(c, s.total) })]),
     "",

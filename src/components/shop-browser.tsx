@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { showSamplePrices } from "@/config/site";
 import { categories, defaultSize, getProduct, products, type CategoryId, type Product } from "@/data/catalogue";
 import { fill, href, type Dict, type Lang } from "@/i18n";
 import { addToBasket, useBasket } from "@/lib/basket";
@@ -18,6 +19,9 @@ type Fruit = CategoryId | "all";
 type Way = "delivered" | "truck" | "pickup";
 type Sort = "farm" | "price" | "height";
 
+/** Plants whose price is not shown go last. */
+const sortPrice = (p: Product) => visiblePrice(defaultSize(p)) ?? Infinity;
+
 const isCategory = (v: string | null): v is CategoryId => categories.some((c) => c.id === v);
 
 const wayOf = (p: Product): Way => {
@@ -25,24 +29,37 @@ const wayOf = (p: Product): Way => {
   return by === "courier" || by === "cargo" ? "delivered" : by;
 };
 
-const matches = (p: Product, query: string) =>
-  [p.name.en, p.name.ur, p.urdu, p.search].join(" ").toLowerCase().includes(query);
+/** "fig tree" and "انجیر کا پودا" should both find figs. */
+const FILLER = new Set(["tree", "trees", "plant", "plants", "پودا", "پودے", "درخت", "کا", "کے", "کی"]);
 
-export function ShopBrowser(props: Props) {
-  const fruit = useSearchParams().get("fruit");
-  return <Browser {...props} fruit={isCategory(fruit) ? fruit : "all"} />;
+/** Arabic keyboards type ي and ك where Urdu uses ی and ک. */
+const tidy = (text: string) => text.toLowerCase().replace(/ي/g, "ی").replace(/ك/g, "ک");
+
+const searchWords = (query: string) =>
+  tidy(query)
+    .split(/\s+/)
+    .filter((word) => word && !FILLER.has(word));
+
+function matches(p: Product, words: string[]) {
+  const text = tidy([p.name.en, p.name.ur, p.urdu, p.search].join(" "));
+  return words.every((word) => text.includes(word));
 }
-/** What the server sends before the address bar is known. */
-export function WholeShop(props: Props) {
-  return <Browser {...props} fruit="all" />;
+
+/** Reports ?fruit= from the address bar. Kept apart so the shop itself is in the page's HTML and never remounts. */
+function FruitFromUrl({ onChange }: { onChange: (fruit: Fruit) => void }) {
+  const param = useSearchParams().get("fruit");
+  const fruit = isCategory(param) ? param : "all";
+  useEffect(() => onChange(fruit), [fruit, onChange]);
+  return null;
 }
 
 function pickFruit(fruit: Fruit) {
   window.history.replaceState(null, "", fruit === "all" ? window.location.pathname : `?fruit=${fruit}`);
 }
 
-function Browser({ lang, dict, fruit }: Props & { fruit: Fruit }) {
+export function ShopBrowser({ lang, dict }: Props) {
   const t = dict.shop;
+  const [fruit, setFruit] = useState<Fruit>("all");
   const [query, setQuery] = useState("");
   const [hidden, setHidden] = useState<Way[]>([]);
   const [sort, setSort] = useState<Sort>("farm");
@@ -50,14 +67,18 @@ function Browser({ lang, dict, fruit }: Props & { fruit: Fruit }) {
   const search = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (window.location.hash === "#search") search.current?.focus();
+    const box = search.current;
+    if (!box) return;
+    if (window.location.hash === "#search") box.focus();
+    // Text typed on a slow phone before this script arrived.
+    if (box.value) setQuery(box.value);
   }, []);
 
-  const q = query.trim().toLowerCase();
+  const words = searchWords(query);
   const list = products.filter(
-    (p) => (fruit === "all" || p.category === fruit) && !hidden.includes(wayOf(p)) && (!q || matches(p, q)),
+    (p) => (fruit === "all" || p.category === fruit) && !hidden.includes(wayOf(p)) && matches(p, words),
   );
-  if (sort === "price") list.sort((a, b) => defaultSize(a).price - defaultSize(b).price);
+  if (sort === "price") list.sort((a, b) => (sortPrice(a) === sortPrice(b) ? 0 : sortPrice(a) - sortPrice(b)));
   if (sort === "height") list.sort((a, b) => defaultSize(b).ft - defaultSize(a).ft);
 
   const inBasket = (slug: string) => lines.reduce((n, l) => (l.slug === slug ? n + l.qty : n), 0);
@@ -72,6 +93,9 @@ function Browser({ lang, dict, fruit }: Props & { fruit: Fruit }) {
 
   return (
     <>
+      <Suspense>
+        <FruitFromUrl onChange={setFruit} />
+      </Suspense>
       <section className="tucked bg-pale pb-5 md:pb-9">
         <div className="wrap flex flex-col gap-5 pt-4 md:gap-7 md:pt-8">
           <div className="flex flex-wrap items-center justify-between gap-x-12 gap-y-4">
@@ -155,7 +179,7 @@ function Browser({ lang, dict, fruit }: Props & { fruit: Fruit }) {
             <p className="py-10 md:text-[21px]">
               {t.none}{" "}
               <a
-                href={whatsapp(q ? fill(dict.common.askAbout, { name: query.trim() }) : undefined)}
+                href={whatsapp(query.trim() ? fill(dict.common.askAbout, { name: query.trim() }) : undefined)}
                 className="font-semibold text-leaf underline underline-offset-4"
               >
                 {t.noneLink}
@@ -178,7 +202,7 @@ function Browser({ lang, dict, fruit }: Props & { fruit: Fruit }) {
               ))}
             </ul>
           )}
-          <p className="pt-3 text-[15px] text-mute">{t.samples}</p>
+          <p className="pt-3 text-[15px] text-mute">{showSamplePrices ? t.samples : t.askNote}</p>
         </div>
       </section>
 
