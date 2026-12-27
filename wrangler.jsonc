@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "islam-nursery-farm",
+  "main": "worker/index.ts",
+  "tsconfig": "worker/tsconfig.json",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "out",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "islam-nursery-farm", "database_id": "365ad2fe-3ec5-4cc3-ac35-0638d42afc7d" }
+  ]
+
+  // At launch, when the domain is on Cloudflare: add a comma above and uncomment. HTTPS comes with it.
+  // "routes": [
+  //   { "pattern": "islamnurseryfarm.shop", "custom_domain": true },
+  //   { "pattern": "www.islamnurseryfarm.shop", "custom_domain": true }
+  // ],
+  // New-order emails. ALERT_TO must be a verified address in Cloudflare's Email settings.
+  // "send_email": [{ "name": "EMAIL" }],
+  // "vars": { "ALERT_FROM": "orders@islamnurseryfarm.shop", "ALERT_TO": "farm@example.com" }
+}

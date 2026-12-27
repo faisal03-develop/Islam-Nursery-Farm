@@ -2,26 +2,53 @@
 
 Website and store for Islam Nursery Farm, Pattoki. English at `/`, Urdu at `/ur`.
 
-Next.js 16, React 19, Tailwind CSS 4, TypeScript, MongoDB. The basket lives in the visitor's browser. An order is
-checked on the server, saved with a number, and shown at `/admin`. If the database is missing or down, the buyer is
-asked to send the same order on WhatsApp instead, so no sale is lost.
+Next.js 16, React 19, Tailwind CSS 4, TypeScript, on Cloudflare's free plan. Pages and photos are plain files, which
+Cloudflare serves for free. One small Worker (`/worker`) saves orders in a D1 database and serves the orders page at
+`/admin`. If the database is down, the buyer is asked to send the same order on WhatsApp instead, so no sale is lost.
 
 ## Run it
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000
+npm run dev      # http://localhost:3000, pages only: a test order goes to the WhatsApp screen
 ```
 
-### Orders page
+To try saved orders and `/admin` on your computer, copy `.env.example` to `.env.local`, set `ADMIN_PASSWORD`, then:
 
-1. Copy `.env.example` to `.env.local`.
-2. Set `MONGODB_URI` and `ADMIN_PASSWORD`. Never commit `.env.local`; git already ignores it.
-3. Restart, then open `/admin`. New orders appear by themselves every 30 seconds.
+```bash
+npm run build && npm start      # http://localhost:3000, with its own local database
+```
 
-On the host, add the same two settings as environment variables.
+`npm run check` checks the code.
 
-`npm run build && npm start` runs the production version. `npm run lint` checks the code.
+## Put it online
+
+The first time:
+
+```bash
+npx wrangler login
+npm run deploy
+npx wrangler secret put ADMIN_PASSWORD      # asks for the live /admin password, 12 letters or more
+```
+
+After any change, `npm run deploy` is enough. It builds, updates the database tables, and publishes.
+
+### Launch on the real domain
+
+The domain is already added to Cloudflare, with "Always Use HTTPS" on.
+
+1. In Lovable (Workspace settings, Workspace domains, Configure, Nameservers) replace the nameservers with
+   `lola.ns.cloudflare.com` and `patrick.ns.cloudflare.com`. The old site can go offline from that moment.
+2. When Cloudflare says the domain is active, open DNS, Records and delete the four A and AAAA records of the old site.
+   Then uncomment `routes` in `wrangler.jsonc`.
+3. Set `NEXT_PUBLIC_SITE_URL=https://islamnurseryfarm.shop` in `.env.local`, then `npm run deploy`. Cloudflare makes the
+   HTTPS certificate by itself. This also opens the site to search engines.
+4. For an email on every new order: in Cloudflare open Email Service, set up the domain and verify the farm's inbox. Then
+   uncomment `send_email` and `vars` in `wrangler.jsonc`, put the address in `ALERT_TO`, and deploy again.
+
+### Undo a mistake in the database
+
+`npx wrangler d1 time-travel restore DB --timestamp=2026-12-26T10:00:00Z` takes it back to any minute of the last 7 days.
 
 ## Where things are
 
@@ -31,7 +58,10 @@ On the host, add the same two settings as environment variables.
 | Plants, prices, heights, varieties | `src/data/catalogue.ts` |
 | Planting months, reviews, orchard spacing | `src/data/farm.ts` |
 | Any text, English or Urdu | `src/i18n/en.ts`, `src/i18n/ur.ts` |
-| Saving orders, sign-in, the orders page | `src/server`, `src/app/admin` |
+| Photos of each plant | `src/data/photos.ts` |
+| Saving orders, sign-in, order email | `worker`, `migrations` |
+| The orders page | `src/components/admin` |
+| Security headers | `public/_headers` |
 | How height decides delivery | `src/lib/delivery.ts` |
 | The WhatsApp order message | `src/lib/order.ts` |
 | Colours, type and shapes | `src/app/globals.css` |

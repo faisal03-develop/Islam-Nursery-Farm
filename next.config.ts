@@ -1,22 +1,15 @@
 import type { NextConfig } from "next";
-
-/** Sent with every page. The policy stops other sites from framing the store or redirecting its forms. */
-const securityHeaders = [
-  {
-    key: "Content-Security-Policy",
-    value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
-  },
-  { key: "X-Frame-Options", value: "DENY" },
-  { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
-];
+import widths from "./src/config/photo-widths.json" with { type: "json" };
 
 const nextConfig: NextConfig = {
-  poweredByHeader: false,
-  headers: async () => [{ source: "/:path*", headers: securityHeaders }],
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Every page becomes a file in /out. Cloudflare serves files for free, and /worker handles orders.
+  output: "export",
+  images: {
+    loader: "custom",
+    loaderFile: "./src/lib/image-loader.ts",
+    imageSizes: widths.small,
+    deviceSizes: widths.screen,
+  },
   // English and Urdu each have their own root layout, so the 404 page needs its own file.
   experimental: { globalNotFound: true },
   turbopack: {
