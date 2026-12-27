@@ -3,6 +3,8 @@ import { siteUrl } from "@/config/site";
 import { products } from "@/data/catalogue";
 import { href } from "@/i18n";
 
+export const dynamic = "force-static";
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const paths = ["/", "/shop", "/orchards", "/our-farm", ...products.map((p) => `/shop/${p.slug}`)];
   return paths.map((path) => ({

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { showSamplePrices } from "@/config/site";
-import { categories, defaultSize, getProduct, products, type CategoryId, type Product } from "@/data/catalogue";
+import { categories, defaultSize, products, type CategoryId, type Product } from "@/data/catalogue";
+import { photosOf } from "@/data/photos";
 import { fill, href, type Dict, type Lang } from "@/i18n";
 import { addToBasket, useBasket } from "@/lib/basket";
 import { deliveryFor } from "@/lib/delivery";
@@ -121,7 +122,7 @@ export function ShopBrowser({ lang, dict }: Props) {
               {t.all}
             </button>
             {categories.map((c) => {
-              const { image } = getProduct(c.product)!;
+              const [image] = photosOf(c.product);
               return (
                 <button
                   key={c.id}

@@ -17,9 +17,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return pageMeta("en", `/shop/${slug}`, name, text);
 }
 
-/** Every plant is built ahead of time. An address outside that list answers 404, not an empty 200. */
-export const ensureStatic = "navigation";
-export const instant = false;
+/** Every plant is built ahead of time. Any other address answers 404. */
+export const dynamicParams = false;
 
 export default function Page({ params }: Props) {
   return <ProductView lang="en" params={params} />;

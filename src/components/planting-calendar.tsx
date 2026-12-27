@@ -1,15 +1,13 @@
-import { cacheLife } from "next/cache";
+"use client";
+
 import Image from "next/image";
+import { useSyncExternalStore } from "react";
 import peach from "@/assets/fruit/peach.jpg";
 import { seasons } from "@/data/farm";
-import { getDict, type Lang } from "@/i18n";
+import type { Dict, Lang } from "@/i18n";
+import { monthInPakistan } from "@/lib/format";
 
-/** Checked once an hour, so the page stays static and still turns over with the month. */
-async function monthInPakistan() {
-  "use cache";
-  cacheLife("hours");
-  return Number(new Intl.DateTimeFormat("en", { month: "numeric", timeZone: "Asia/Karachi" }).format(new Date())) - 1;
-}
+const never = () => () => {};
 
 /** [0, 1, 11] → [[0, 2], [11, 1]]: start and length of each unbroken run. */
 function runs(months: number[]) {
@@ -24,9 +22,11 @@ function runs(months: number[]) {
 
 const share = (n: number) => `${(n / 12) * 100}%`;
 
-export async function PlantingCalendar({ lang }: { lang: Lang }) {
-  const t = getDict(lang).home;
-  const now = await monthInPakistan();
+type Words = Pick<Dict["home"], "alt" | "monthTitles" | "season" | "calendar" | "months" | "monthsShort">;
+
+/** Pages are files built once, so the visitor's browser moves the calendar on to the current month. */
+export function PlantingCalendar({ lang, t, builtIn }: { lang: Lang; t: Words; builtIn: number }) {
+  const now = useSyncExternalStore(never, monthInPakistan, () => builtIn);
   const grid = "grid items-center gap-x-4 gap-y-1 md:grid-cols-[190px_minmax(0,1fr)]";
 
   return (

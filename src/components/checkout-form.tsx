@@ -6,13 +6,14 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import mulberry from "@/assets/fruit/mulberry.jpg";
 import peach from "@/assets/fruit/peach.jpg";
 import { cities, showSamplePrices, type CityId } from "@/config/site";
+import { photosOf } from "@/data/photos";
 import { fill, href, type Dict, type Lang } from "@/i18n";
 import { emptyBasket, setQuantity, useBasket } from "@/lib/basket";
+import { offline, placeOrder } from "@/lib/api";
 import { feet, plantCount, priceLabel, rupees, visiblePrice } from "@/lib/format";
 import type { FullLine } from "@/lib/lines";
 import { lineName, orderMessage, parseMobile, paymentsFor, summarise } from "@/lib/order";
 import { whatsapp } from "@/lib/whatsapp";
-import { placeOrder, type OrderResult } from "@/server/place-order";
 import { Arrow, WhatsApp } from "./icons";
 import { PlantDot } from "./plant-art";
 import { Stepper } from "./stepper";
@@ -21,7 +22,7 @@ type Fields = { name: string; phone: string; address: string };
 type Errors = Partial<Record<keyof Fields, string>>;
 /**
  * saved: the farm has the order. sent: saving failed, so WhatsApp carries it. done: the buyer says they pressed send.
- * Next.js keeps this page alive after the buyer leaves it, so these steps end once the basket changes.
+ * The last three end once the basket changes, so an old order never hides a new basket.
  */
 type Step =
   | { at: "form" }
@@ -124,7 +125,6 @@ export function CheckoutForm({ lang, dict }: { lang: Lang; dict: Dict }) {
     setProblem("");
     setPlacing(true);
     orderId.current ||= newOrderId();
-    const offline: OrderResult = { saved: false, reason: "offline" };
     const result = await Promise.race([
       placeOrder({
         id: orderId.current,
@@ -135,8 +135,8 @@ export function CheckoutForm({ lang, dict }: { lang: Lang; dict: Dict }) {
         phone,
         address: customer.address,
         payment: pay,
-      }).catch(() => offline),
-      new Promise<OrderResult>((resolve) => setTimeout(resolve, PATIENCE, offline)),
+      }),
+      new Promise<typeof offline>((resolve) => setTimeout(resolve, PATIENCE, offline)),
     ]);
     setPlacing(false);
 
@@ -344,7 +344,7 @@ function BasketLine({ line, lang, dict, stepper }: { line: FullLine; lang: Lang;
   const name = lineName(line, lang);
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2.5 md:gap-x-5">
-      <PlantDot image={line.product.image} className="size-[68px] md:size-24" />
+      <PlantDot image={photosOf(line.slug)[0]} className="size-[68px] md:size-24" />
       <div className="min-w-0 flex-1 basis-[160px] leading-[1.3] rtl:leading-[1.95]">
         <h3 className="text-lg font-[650] tracking-[-0.015em] md:text-[21px] rtl:tracking-normal">
           <Link href={href(lang, `/shop/${line.slug}`)} className="hover:underline">

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { defaultSize, getProduct } from "@/data/catalogue";
+import { photosOf } from "@/data/photos";
 import { fill, href, type Dict, type Lang } from "@/i18n";
 import { addToBasket, useBasket } from "@/lib/basket";
 import { deliveryFor, deliveryText } from "@/lib/delivery";
@@ -30,6 +31,7 @@ export function ProductBuy({
 }) {
   const product = getProduct(slug)!;
   const photos = product.photos ?? [];
+  const [main, ...more] = photosOf(slug);
   const name = product.name[lang];
 
   const [ft, setFt] = useState(defaultSize(product).ft);
@@ -45,7 +47,7 @@ export function ProductBuy({
   const checkout = href(lang, "/checkout");
   const add = () => addToBasket({ slug, ft, variety }, qty);
 
-  const shown = typeof view === "number" ? { image: photos[view].image, alt: photos[view].alt[lang] } : { image: product.image, alt: name };
+  const shown = typeof view === "number" ? { image: more[view], alt: photos[view].alt[lang] } : { image: main, alt: name };
   const views: [View, string][] = [
     ["photo", t.photoView],
     ["size", t.sizeView],
@@ -188,7 +190,7 @@ export function ProductBuy({
 
           <div className="flex items-center gap-4">
             <Image
-              src={(photos[0]?.image ?? getProduct("grafted-mango")!.photos![0].image)}
+              src={more[0] ?? photosOf("grafted-mango")[1]}
               alt=""
               sizes="76px"
               className="size-[76px] shrink-0 rounded-full object-cover"

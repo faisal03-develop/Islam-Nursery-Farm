@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { defaultSize, type Product } from "@/data/catalogue";
+import { photosOf } from "@/data/photos";
 import { href, type Dict, type Lang } from "@/i18n";
 import { deliveryFor } from "@/lib/delivery";
 import { feet, priceLabel } from "@/lib/format";
@@ -25,7 +26,7 @@ export function ProductCard({
     <article className="relative flex h-full flex-col gap-3">
       <div className="lift">
         <PlantArch
-          image={product.image}
+          image={photosOf(product.slug)[0]}
           eager={eager}
           sizes="(width < 48rem) 48vw, (width < 64rem) 32vw, 24vw"
         />

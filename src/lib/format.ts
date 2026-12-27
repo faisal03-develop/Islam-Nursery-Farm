@@ -21,3 +21,7 @@ export function priceLabel(t: Common, size: Size) {
   if (price === null) return t.askPrice;
   return rupees(t, price) + (size.confirmed ? "" : "*");
 }
+
+/** 0 for January. */
+export const monthInPakistan = () =>
+  Number(new Intl.DateTimeFormat("en", { month: "numeric", timeZone: "Asia/Karachi" }).format(new Date())) - 1;
