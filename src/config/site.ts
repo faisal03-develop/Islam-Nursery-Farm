@@ -12,7 +12,7 @@ export const site = {
 } as const;
 
 /** Set NEXT_PUBLIC_SITE_URL to the real domain at launch. Until then search engines are told to stay out. */
-export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://islam-nursery-farm.altaffaisal532.workers.dev";
 export const isLive = Boolean(process.env.NEXT_PUBLIC_SITE_URL);
 
 /**
