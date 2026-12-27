@@ -21,6 +21,7 @@ import { showSamplePrices, site } from "@/config/site";
 import { getProduct } from "@/data/catalogue";
 import { board } from "@/data/farm";
 import { fill, getDict, href, type Lang } from "@/i18n";
+import { monthInPakistan } from "@/lib/format";
 import { whatsapp } from "@/lib/whatsapp";
 
 const bubbles: { fruit: string; en: string; ur: string; image: StaticImageData }[] = [
@@ -177,7 +178,18 @@ export function HomeView({ lang }: { lang: Lang }) {
         </div>
       </section>
 
-      <PlantingCalendar lang={lang} />
+      <PlantingCalendar
+        lang={lang}
+        t={{
+          alt: t.alt,
+          monthTitles: t.monthTitles,
+          season: t.season,
+          calendar: t.calendar,
+          months: t.months,
+          monthsShort: t.monthsShort,
+        }}
+        builtIn={monthInPakistan()}
+      />
 
       <section className="pb-14 md:pb-28">
         <div className="wrap grid items-center gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-20">
